@@ -1,0 +1,17 @@
+# Ignore environment variables and secrets.
+.env
+
+# Ignore .NET build output.
+**/bin/
+
+# Ignore .NET intermediate build files.
+**/obj/
+
+# Ignore Visual Studio configuration files.
+.vs/
+
+# Ignore Node.js dependencies.
+**/node_modules/
+
+# Ignore frontend build output.
+**/dist/

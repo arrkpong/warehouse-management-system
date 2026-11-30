@@ -1,0 +1,29 @@
+# Define application services.
+services:
+  # Define the SQL Server service.
+  sqlserver:
+    # Use the SQL Server 2025 container image.
+    image: mcr.microsoft.com/mssql/server:2025-latest
+
+    # Configure environment variables.
+    environment:
+      # Accept the SQL Server license agreement.
+      ACCEPT_EULA: "Y"
+
+      # Load the administrator password from the .env file.
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+
+    # Configure port mapping.
+    ports:
+      # Map host port 1434 to container port 1433.
+      - "127.0.0.1:1434:1433"
+
+    # Configure persistent database storage.
+    volumes:
+      # Store database files in a named volume.
+      - sqlserver_data:/var/opt/mssql
+
+# Define named volumes.
+volumes:
+  # Create a persistent volume for SQL Server.
+  sqlserver_data:

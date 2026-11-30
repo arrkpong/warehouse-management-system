@@ -1,0 +1,49 @@
+﻿@Api_HostAddress = http://localhost:5253
+@ProductId = 1
+
+### Create product
+POST {{Api_HostAddress}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "P001",
+  "name": "Keyboard",
+  "unit": "PCS"
+}
+
+### Get all products
+GET {{Api_HostAddress}}/api/products
+
+### Get product by ID
+GET {{Api_HostAddress}}/api/products/{{ProductId}}
+
+### Update product
+PUT {{Api_HostAddress}}/api/products/{{ProductId}}
+Content-Type: application/json
+
+{
+  "sku": "P001",
+  "name": "Gaming Keyboard",
+  "unit": "PCS"
+}
+
+### Stock in
+POST {{Api_HostAddress}}/api/stock/in
+Content-Type: application/json
+
+{
+  "productId": {{ProductId}},
+  "quantity": 100
+}
+
+### Stock out
+POST {{Api_HostAddress}}/api/stock/out
+Content-Type: application/json
+
+{
+  "productId": {{ProductId}},
+  "quantity": 30
+}
+
+### Get stock transactions
+GET {{Api_HostAddress}}/api/stock/transactions
