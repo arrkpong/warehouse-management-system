@@ -1,5 +1,6 @@
-﻿@Api_HostAddress = http://localhost:5253
+﻿@Api_HostAddress = http://localhost:5000
 @ProductId = 1
+@DeleteProductId = 2
 
 ### Create product
 POST {{Api_HostAddress}}/api/products
@@ -47,3 +48,16 @@ Content-Type: application/json
 
 ### Get stock transactions
 GET {{Api_HostAddress}}/api/stock/transactions
+
+### Create product for the delete example
+POST {{Api_HostAddress}}/api/products
+Content-Type: application/json
+
+{
+  "sku": "P002",
+  "name": "Delete Example",
+  "unit": "PCS"
+}
+
+### Delete product (only if stock is zero and there is no transaction history)
+DELETE {{Api_HostAddress}}/api/products/{{DeleteProductId}}

@@ -1,122 +1,157 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
+import {
+  createProduct,
+  deleteProduct,
+  loadWarehouse,
+  moveStock,
+  updateProduct,
+} from "./api/warehouse";
+import { InventoryTable } from "./components/InventoryTable";
+import { ProductForm } from "./components/ProductForm";
+import { StockMovementForm } from "./components/StockMovementForm";
+import { TransactionHistory } from "./components/TransactionHistory";
+import type {
+  Product,
+  ProductInput,
+  StockMovementInput,
+  StockMovementType,
+  WarehouseData,
+} from "./types";
 
-function App() {
-  const [count, setCount] = useState(0)
+type Status = {
+  kind: "success" | "error";
+  message: string;
+};
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+const emptyWarehouse: WarehouseData = {
+  products: [],
+  transactions: [],
+};
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function getErrorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Request failed.";
 }
 
-export default App
+function App() {
+  // App owns the shared warehouse data; child components only render forms
+  // and tables and report user actions back through callbacks.
+  const [warehouse, setWarehouse] = useState(emptyWarehouse);
+  const [busy, setBusy] = useState(true);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  useEffect(() => {
+    // Load products and transaction history when the page opens. The active
+    // flag prevents state updates if the component unmounts before the request ends.
+    let active = true;
+
+    async function initialize() {
+      try {
+        const data = await loadWarehouse();
+        if (active) setWarehouse(data);
+      } catch (error) {
+        if (active) {
+          setStatus({ kind: "error", message: getErrorMessage(error) });
+        }
+      } finally {
+        if (active) setBusy(false);
+      }
+    }
+
+    void initialize();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Reuse one save flow for product and stock actions: show loading state,
+  // display errors, and reload the shared data after a successful write.
+  async function save(action: () => Promise<void>) {
+    setBusy(true);
+    setStatus(null);
+
+    try {
+      await action();
+      setStatus({ kind: "success", message: "Saved successfully." });
+
+      try {
+        // The write may succeed even if this follow-up read fails, so report
+        // that case separately instead of claiming the write itself failed.
+        setWarehouse(await loadWarehouse());
+      } catch {
+        setStatus({
+          kind: "error",
+          message: "Saved, but unable to refresh data. Reload the page.",
+        });
+      }
+
+      return true;
+    } catch (error) {
+      setStatus({ kind: "error", message: getErrorMessage(error) });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveProduct(input: ProductInput) {
+    // Reuse the same form for create and update, selecting the API by its mode.
+    const action = editingProduct
+      ? () => updateProduct(editingProduct.id, input)
+      : () => createProduct(input);
+    const saved = await save(action);
+
+    if (saved) setEditingProduct(null);
+    return saved;
+  }
+
+  function handleStockMovement(
+    type: StockMovementType,
+    movement: StockMovementInput,
+  ) {
+    return save(() => moveStock(type, movement));
+  }
+
+  function handleDeleteProduct(id: number) {
+    if (window.confirm("Delete this product?")) {
+      void save(() => deleteProduct(id));
+    }
+  }
+
+  return (
+    <main className="container">
+      <header>
+        <h1>Mini Warehouse</h1>
+        <p>Warehouse Management System</p>
+      </header>
+
+      {busy && <p>Processing...</p>}
+      {status && <p className={status.kind}>{status.message}</p>}
+
+      <div className="forms">
+        <ProductForm
+          key={editingProduct?.id ?? "new"}
+          product={editingProduct}
+          disabled={busy}
+          onSubmit={handleSaveProduct}
+          onCancel={() => setEditingProduct(null)}
+        />
+        <StockMovementForm
+          products={warehouse.products}
+          disabled={busy}
+          onSubmit={handleStockMovement}
+        />
+      </div>
+
+      <InventoryTable
+        products={warehouse.products}
+        onEdit={setEditingProduct}
+        onDelete={handleDeleteProduct}
+      />
+      <TransactionHistory transactions={warehouse.transactions} />
+    </main>
+  );
+}
+
+export default App;

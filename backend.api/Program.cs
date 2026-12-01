@@ -1,40 +1,29 @@
-// Import Entity Framework Core.
 using Microsoft.EntityFrameworkCore;
-
-// Import the application database context.
 using Warehouse.Api.Data;
 
-// Create the application builder.
 var builder = WebApplication.CreateBuilder(args);
 
-// Register API controllers.
+// Register MVC controllers and the development OpenAPI document.
 builder.Services.AddControllers();
-
-// Register OpenAPI documentation services.
 builder.Services.AddOpenApi();
 
-// Read the database connection string.
-var connectionString = builder.Configuration
-    .GetConnectionString("DefaultConnection")
+// Read the connection string from configuration or user secrets instead of
+// storing database credentials in source code.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
         "Database connection string is missing.");
 
-// Register the database context with SQL Server.
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
-// Build the application.
 var app = builder.Build();
 
-// Check whether the application is in development mode.
+// Expose the API document only in Development; production endpoints remain unchanged.
 if (app.Environment.IsDevelopment())
 {
-    // Enable the OpenAPI endpoint.
     app.MapOpenApi();
 }
 
-// Map HTTP requests to API controllers.
+// Map controller routes such as /api/products and /api/stock.
 app.MapControllers();
-
-// Start the web application.
 app.Run();
